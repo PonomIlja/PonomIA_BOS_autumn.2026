@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 HELPTEXT="Correct usage of this script:
     smart_calc.sh [OPTIONS] PARAMS

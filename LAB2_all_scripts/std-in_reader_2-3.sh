@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 echo "Script to find 'bin' in standart input
                     is ready to serve!"

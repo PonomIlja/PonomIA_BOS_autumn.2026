@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 LOGPATH="/tmp/run.log"
 SCRIPTPATH="/mnt/hgfs/Shared/OS_Safety/git_repos/LAB2_all_scripts/"

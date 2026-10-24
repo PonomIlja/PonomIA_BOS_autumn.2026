@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 echo "Script to find get the overall mem-usage and lines count of all .txt files in ~ 
                     is ready to serve!"

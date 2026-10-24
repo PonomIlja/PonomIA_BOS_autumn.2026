@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 echo "Script to find all duplicates in a given directory
                     is ready to serve!"
@@ -16,14 +16,14 @@ parameters=($@)
 
 for ((i=0; i<$#-1; i++)) 
 do
-    [ -r ${parameters[i]} ] && unset 'parameters[i]' && parameters=(${parameters[@]}) && ((i--))
+    [ ! -r "${parameters[i]}" ] && unset 'parameters[i]' && parameters=("${parameters[@]}") && ((i--))
     # echo "Current base = ${parameters[i]}"
-    current_dupl_list=(${parameters[i]})
+    current_dupl_list=(${parameters[i]})    
     for ((j=i+1; j<${#parameters[@]}; j++))
     do
-        [ -r ${parameters[j]} ] && unset 'parameters[j]' && parameters=(${parameters[@]}) && ((j--))
+        [ ! -r "${parameters[j]}" ] && unset 'parameters[j]' && parameters=("${parameters[@]}") && { ((i--)) || true; }
         # echo "Current elem to compare = ${parameters[j]}"
-        cmp -s ${parameters[i]} ${parameters[j]} && current_dupl_list+=(${parameters[j]}) && unset 'parameters[j]' && parameters=(${parameters[@]}) && ((j--)) #&& echo "deleted"
+        cmp -s "${parameters[i]}" "${parameters[j]}" && current_dupl_list+=("${parameters[j]}") && unset 'parameters[j]' && parameters=("${parameters[@]}") && { ((i--)) || true; } #&& echo "deleted"
         # echo "Now looking at ${parameters[j]}"
     done
     if [ ${#current_dupl_list[@]} -gt 1 ]

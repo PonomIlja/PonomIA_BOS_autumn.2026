@@ -1,5 +1,5 @@
-#!/bin/bash
-
+#!/usr/bin/bash
+ 
 HELPTEXT="Correct usage of this script:
     analyze_sales.sh <csv_file_with_data>"
 

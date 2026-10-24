@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/bash
 
 LOGPATH="/tmp/run.log"
 
