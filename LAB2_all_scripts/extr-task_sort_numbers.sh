@@ -50,24 +50,24 @@ tmp=""
 array_size=0
 
 if read -r -a line || [[ -n "${line[@]}" ]]; then
-    echo "Recieved: ${line[@]}"
+    echo "Recieved: ${line[@]}">&2
     array_size=${#line[@]}
 fi < "$filename"
 
 for  (( bottom_i=array_size-1; bottom_i>0; bottom_i-- )); do
-    echo "Bottom-border is $bottom_i"
+    echo "Bottom-border is $bottom_i">&2
     for (( i=0; i<bottom_i; i++ )); do
-        echo "current elem to compare is $i"
+        echo "current elem to compare is $i">&2
         if [ $ORDER_FLAG -eq 1 ] && [ ${line[i]} -gt ${line[i+1]} ]; then #ascending
             tmp=${line[i]}
             line[i]=${line[i+1]}
             line[i+1]=$tmp
-            echo "Sub-result: ${line[@]}"
+            echo "Sub-result: ${line[@]}">&2
         elif [ $ORDER_FLAG -eq 0 ] && [ ${line[i]} -lt ${line[i+1]} ]; then #descending
             tmp=${line[i]}
             line[i]=${line[i+1]}
             line[i+1]=$tmp
-            echo "Sub-result: ${line[@]}"
+            echo "Sub-result: ${line[@]}">&2
         fi
     done
 done
