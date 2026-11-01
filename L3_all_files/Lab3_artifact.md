@@ -276,7 +276,11 @@ ilia@test:~$ getent passwd labuser
 Проверьте наличие домашнего каталога и файлов пользователя после удаления
 учетной записи. Определите, каким образом теперь отображается владелец
 оставшихся файлов.
-
+ilia@test:~$ sudo userdel labuser2
+ilia@test:~$ getent passwd labuser2 //ничего
+ilia@test:~$ ls -la /home   //каталог в наличии
+ilia@test:~$ sudo ls -la /tmp/lab_shared
+    //-rw-rw-r--  1    1003 labgroup    0 Nov  1 14:40 labu2file
 
 2.2.17
 Просмотрите содержимое файла /etc/passwd. Найдите несколько
@@ -284,6 +288,10 @@ ilia@test:~$ getent passwd labuser
 выбранной учетной записи определите UID и GID, домашний каталог,
 командную оболочку. Сравните полученные параметры с параметрами
 обычного пользователя.
+ilia@test:~$ cat /etc/passwd
+Примеры:    sys: UDI=3, GID=3, homedir=/dev, shell=/usr/sbin/nologin
+            sync: UID=4, GID=65534, homedir=/bin, shell=/bin/sync
+//Особенность shell - nologin просто выводит сообщение и завершает сеанс, что является мерой безопасности
 
 
 2.2.18
@@ -292,23 +300,64 @@ SYS_UID_MAX в файле /etc/login.defs. Определите диапазон
 идентификаторов, предназначенные в данной системе для обычных и
 системных учетных записей. Проверьте, соответствуют ли этим диапазонам
 учетные записи из /etc/passwd.
-
+grep -E '(UID_MIN|UID_MAX|SYS_UID_MIN|SYS_UID_MAX)' /etc/login.defs
+    //UID_MIN			 1000
+    //UID_MAX			60000
+    //#SYS_UID_MIN		  100
+    //#SYS_UID_MAX		  999
+//Есть очевидно системные UID, не принадлежащие диапазону [100; 999]
+// В файле для этих полей есть описание:
+//  # Min/max values for automatic uid selection in useradd
 
 2.2.19
 Создайте обычного пользователя testuser и системного пользователя
 testsystem. Сравните параметры этих учетных записей.
-
+ilia@test:~$ sudo useradd -m -s /bin/bash testuser
+ilia@test:~$ sudo useradd -r testsystem
+    //testuser:x:1003:1004::/home/testuser:/bin/bash
+    //testsystem:x:999:990::/home/testsystem:/bin/sh
+ilia@test:~$ ls -la /home
+    //total 20
+    //drwxr-xr-x  5 root     root     4096 Nov  1 19:28 .
+    //drwxr-xr-x 23 root     root     4096 Sep 18 23:02 ..
+    //drwxr-x--- 18 ilia     ilia     4096 Nov  1 19:19 ilia
+    //drwxr-x---  2 labuser  labuser  4096 Nov  1 16:54 labuser
+    //drwxr-x---  2 testuser testuser 4096 Nov  1 19:17 testuser
+    // т.е. домашнего каталога для  testsystem на самом деле нет
 
 2.2.20
-Создайте обычного пользователя testuser и системного пользователя
-testsystem. Сравните параметры этих учетных записей.
-
+Удалите учетную запись testsystem. Повторно создайте ее с явным
+требованием создать домашний каталог. Проверьте результат и объясните
+отличие от поведения команды создания системного пользователя без
+дополнительных параметров.
+ilia@test:~$ sudo userdel -r testsystem
+ilia@test:~$ sudo useradd -m -r testsystem
+ilia@test:~$ getent passwd testsystem 
+    //testsystem:x:999:990::/home/testsystem:/bin/sh - НОЛЬ ОТЛИЧИЙ
+ilia@test:~$ ls -la /home
+    //total 24
+    //drwxr-xr-x  6 root       root       4096 Nov  1 19:33 .
+    //drwxr-xr-x 23 root       root       4096 Sep 18 23:02 ..
+    //drwxr-x--- 18 ilia       ilia       4096 Nov  1 19:19 ilia
+    //drwxr-x---  2 labuser    labuser    4096 Nov  1 16:54 labuser
+    //drwxr-x---  2 testsystem testsystem 4096 Nov  1 19:33 testsystem
+    //drwxr-x---  2 testuser   testuser   4096 Nov  1 19:17 testuser
+    //т.е. дос=машний каталог все таки создается
 
 2.2.21
 Найдите в /etc/passwd учетные записи, для которых в качестве
 командной оболочки указаны nologin и false. Определите полные пути к этим
 программам в вашей системе. Выясните их назначение.
+ilia@test:~$ getent passwd | grep -E '/nologin|/false'
+ilia@test:~$ which nologin false
 
+NOLOGIN
+Назначение: Специально разработанная «оболочка-приманка». При попытке входа она выводит понятное сообщение (например, "This account is currently not available.") и затем завершается, явно сообщая пользователю, что учетная запись отключена .
+Особенность: Обычно она включена в файл /etc/shells, поэтому считается «легальной» оболочкой некоторыми службами (например, FTP), что позволяет использовать ее для сценариев «только FTP, без SSH» 
+FALSE
+Назначение: Стандартная системная утилита, единственная функция которой — немедленный выход с возвратом ненулевого кода состояния (указывающего на неудачу). Она не выводит никакой информации, и при использовании в качестве оболочки вход просто молча завершается .
+Особенность: Это не «настоящая» оболочка, обычно ее нет в /etc/shells. Если какая-либо служба (например, FTP) строго проверяет /etc/shells, вход будет отклонен напрямую . Исторически это было распространенным способом блокировки входа, но сейчас обычно рекомендуется nologin, так как он более информативен .
+//В моем случае ни одна из облочек не присутствует в /etc/shells
 
 2.2.22
 Для обычного пользователя testuser установите оболочку, используемую
@@ -316,33 +365,56 @@ testsystem. Сравните параметры этих учетных запи
     Попытайтесь: переключиться на этого пользователя с созданием
 пользовательского сеанса; запустить отдельную команду от имени этого
 пользователя без запуска его обычной интерактивной оболочки.
-
+ilia@test:~$ sudo usermod -s /usr/sbin/nologin testuser
+ilia@test:~$ su - testuser 
+    //Password: 
+    //This account is currently not available.
+ilia@test:~$ sudo -u testuser getent passwd labuser 
+    //labuser:x:1002:1003::/home/labuser:/bin/bash  //ok
 
 2.2.23
 Измените командную оболочку пользователя testuser на /bin/false.
 Повторите попытку входа. Сравните поведение /bin/false и nologin.
-
+ilia@test:~$ sudo usermod -s /usr/bin/false testuser
+ilia@test:~$ su - testuser 
+    //Password: 
+    //ilia@test:~$      //ничего не произошло, команда не выполнена
 
 2.2.24
 Верните пользователю testuser обычную командную оболочку.
 Убедитесь, что интерактивный вход снова возможен.
-
+ilia@test:~$ sudo usermod -s /bin/bash testuser 
+ilia@test:~$ getent passwd testuser 
+    //testuser:x:1003:1004::/home/testuser:/bin/bash
+ilia@test:~$ su - testuser 
+    //Password: 
+    //testuser@test:~$      //ok
 
 2.2.25
 Попробуйте назначить пользователю testuser существующий
 исполняемый файл, не являющийся командной оболочкой, после чего
 восстановите корректную командную оболочку.
-
+ilia@test:~$ sudo usermod -s /usr/bin/echo testuser //никакого дополнительного вывода
+ilia@test:~$ sudo usermod -s /bin/bash testuser 
 
 2.2.26
 Создайте системную группу testsystemgroup и обычную группу
 testgroup. Сравните назначенные им GID.
-
+ilia@test:~$ sudo groupadd -r testsystemgroup
+ilia@test:~$ sudo groupadd testgroup
+ilia@test:~$ getent group
+    //testsystemgroup:x:989:
+    //testgroup:x:1005:
 
 2.2.27
 Найдите в /etc/login.defs параметры GID_MIN, GID_MAX,
 SYS_GID_MIN и SYS_GID_MAX. Сопоставьте полученные в предыдущем
 задании GID с указанными диапазонами.
+ilia@test:~$ cat /etc/login.defs | grep -E '\s*(GID_MIN|GID_MAX|SYS_GID_MIN|SYS_GID_MAX)'
+    GID_MIN			 1000
+    GID_MAX			60000
+    #SYS_GID_MIN		  100
+    #SYS_GID_MAX		  999
 
 
 2.2.28
@@ -350,12 +422,16 @@ SYS_GID_MIN и SYS_GID_MAX. Сопоставьте полученные в пр�
 основной группы testsystemgroup. Не создавайте домашний каталог и
 назначьте пользователю командную оболочку, запрещающую интерактивный
 вход. Проверьте запись пользователя в /etc/passwd.
-
+ilia@test:~$ sudo useradd -r -s /usr/sbin/nologin -g testsystemgroup serviceuser
+ilia@test:~$ getent passwd serviceuser 
+    serviceuser:x:993:989::/home/serviceuser:/usr/sbin/nologin
 
 2.2.29
 От имени пользователя testuser попробуйте выполнить
 административную команду через sudo.
-
+ilia@test:~$ su - testuser 
+testuser@test:~$ sudo whoami
+    testuser is not in the sudoers file.
 
 2.2.30
 От имени системного администратора откройте конфигурацию sudoers с
@@ -363,13 +439,27 @@ SYS_GID_MIN и SYS_GID_MAX. Сопоставьте полученные в пр�
 правило, разрешающее пользователю testuser выполнять от имени root только
 команду id. Проверьте, может ли пользователь выполнить разрешенную
 команду; может ли он выполнить через sudo другую команду.
-
+ilia@test:~$ sudo visudo
+    //дабовить строку:
+    //testuser ALL=(root) /usr/bin/id
+testuser@test:~$ sudo id    //ok
+testuser@test:~$ sudo whoami
+    //Sorry, user testuser is not allowed to execute '/usr/bin/whoami' as root on test.
 
 2.2.31
 Измените правило так, чтобы пользователь testuser мог выполнять от
 имени root две конкретно указанные команды, но не имел остальных
 административных полномочий. Проверьте действие ограничения.
-
+ilia@test:~$ sudo visudo
+    //изменить строку:
+    //testuser ALL=(root) /usr/bin/id, /usr/bin/whoami
+ilia@test:~$ su - testuser 
+testuser@test:~$ sudo id
+    //uid=0(root) gid=0(root) groups=0(root)
+testuser@test:~$ sudo whoami
+    //root
+testuser@test:~$ sudo who
+    //Sorry, user testuser is not allowed to execute '/usr/bin/who' as root on test.
 
 2.2.32
 Создайте группу testadmins. Настройте sudoers так, чтобы разрешение на
@@ -377,36 +467,244 @@ SYS_GID_MIN и SYS_GID_MAX. Сопоставьте полученные в пр�
 конкретному пользователю, а всем членам группы testadmins. Добавьте testuser
 в эту группу и проверьте результат. Затем удалите его из группы и повторите
 проверку.
+ilia@test:~$ sudo groupadd testadmins
+ilia@test:~$ sudo visudo
+    //добавляем строку:
+    //%testadmins ALL=(root) /usr/bin/id
+ilia@test:~$ sudo usermod -G testadmins testuser
+ilia@test:~$ su - testuser
+testuser@test:~$ sudo id
+    //uid=0(root) gid=0(root) groups=0(root)
 
 
 2.2.33
+Изучите файл /etc/login.defs. Найдите параметры, влияющие на работу
+useradd и groupadd.
+ilia@test:~$ cat /etc/login.defs
+ilia@test:~$ cat /etc/login.defs | grep -E '\s*(useradd)|\s*(groupadd)'
+    //а теперь ищем ручками те строки, что нам выдало
 
+MAIL_DIR        /var/mail
+#MAIL_FILE      .mail
+
+ERASECHAR	0177
+KILLCHAR	025
+UMASK		022
+
+GID_MIN			 1000
+GID_MAX			60000
+#SYS_GID_MIN		  100
+#SYS_GID_MAX		  999
+# Extra per user group ids
+SUB_GID_MIN		   100000
+SUB_GID_MAX		600100000
+SUB_GID_COUNT		    65536
+
+UID_MIN			 1000
+UID_MAX			60000
+# System accounts
+#SYS_UID_MIN		  100
+#SYS_UID_MAX		  999
+# Extra per user uids
+SUB_UID_MIN		   100000
+SUB_UID_MAX		600100000
+SUB_UID_COUNT		    65536
+
+USERGROUPS_ENAB yes
 
 2.2.34
-
+Временно измените нижнюю границу диапазона UID обычных
+пользователей (UID_MIN). Перед изменением убедитесь, что выбранный
+диапазон не пересекается с UID существующих пользователей. Создайте
+нового обычного пользователя configuser1 без явного указания UID.
+Определите назначенный ему идентификатор. Удалите тестового пользователя
+и восстановите исходное значение параметра.
+ilia@test:~$ sudo nano /etc/login.defs 
+    //меняем на 1005, маскимальный у обычных был 1003
+ilia@test:~$ sudo useradd configuser1
+ilia@test:~$ getent passwd configuser1
+    //configuser1:x:1005:1007::/home/configuser1:/bin/sh, т.е. UID=1005
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs  //откат изменений
 
 2.2.35
-
+Исследуйте влияние параметров SYS_UID_MIN и SYS_UID_MAX.
+Временно задайте свободный диапазон системных UID и создайте несколько
+системных пользователей sysconfig1, sysconfig2 и sysconfig3. Определите
+назначенные им UID и порядок выбора идентификаторов. Удалите созданные
+учетные записи и восстановите исходную конфигурацию.
+ilia@test:~$ sudo nano /etc/login.defs
+    //#SYS_UID_MIN		  300
+    //#SYS_UID_MAX		  333   //они остались закомментаренными
+ilia@test:~$ sudo useradd -r sysconfig1
+ilia@test:~$ sudo useradd -r sysconfig2
+ilia@test:~$ sudo useradd -r sysconfig3
+ilia@test:~$ getent passwd sysconfig1 sysconfig2 sysconfig3
+    sysconfig1:x:992:988::/home/sysconfig1:/bin/sh
+    sysconfig2:x:990:987::/home/sysconfig2:/bin/sh
+    sysconfig3:x:989:986::/home/sysconfig3:/bin/sh  
+        //ничего не изменилось, выбор UID выбирается начиная с максимального, подряд, пропуская занятые
+ilia@test:~$ sudo userdel sysconfig1
+ilia@test:~$ sudo userdel sysconfig2
+ilia@test:~$ sudo userdel sysconfig3
+ilia@test:~$ sudo nano /etc/login.defs  //раскомментируем нужные параметры
+ilia@test:~$ sudo useradd -r sysconfig1
+ilia@test:~$ sudo useradd -r sysconfig2
+ilia@test:~$ sudo useradd -r sysconfig3
+ilia@test:~$ getent passwd sysconfig1 sysconfig2 sysconfig3
+sysconfig1:x:333:333::/home/sysconfig1:/bin/sh
+sysconfig2:x:332:332::/home/sysconfig2:/bin/sh
+sysconfig3:x:331:331::/home/sysconfig3:/bin/sh
+    //они выбираются в обратном порядке, подряд, начиная с максимального
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs
 
 2.2.36
-
+Исследуйте влияние параметров GID_MIN и GID_MAX. Временно
+измените диапазон идентификаторов обычных групп, создайте группу
+configgroup1 и определите назначенный ей GID. Удалите группу и
+восстановите исходные значения параметров.
+ilia@test:~$ sudo nano /etc/login.defs 
+    //GID_MIN   1200
+    //GID_MAX   1210
+ilia@test:~$ sudo groupadd configgroup1
+ilia@test:~$ getent group configgroup1 
+    configgroup1:x:1200:
+ilia@test:~$ sudo groupdel configgroup1 
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs
 
 2.2.37
-
+Повторите предыдущий эксперимент для параметров SYS_GID_MIN и
+SYS_GID_MAX. Создайте несколько системных групп и определите порядок
+назначения им GID. Удалите созданные группы и восстановите исходную
+конфигурацию.
+ilia@test:~$ sudo nano /etc/login.defs 
+    //SYS_GID_MIN   600
+    //SYS_GID_MAX   777
+ilia@test:~$ sudo groupadd -r confgroup1
+ilia@test:~$ sudo groupadd -r confgroup2
+ilia@test:~$ sudo groupadd -r confgroup3
+ilia@test:~$ getent group confgroup1 confgroup2 confgroup3
+    confgroup1:x:777:
+    confgroup2:x:776:
+    confgroup3:x:775:
+    //они выбираются в обратном порядке, подряд, начиная с максимального
+ilia@test:~$ sudo groupdel confgroup1
+ilia@test:~$ sudo groupdel confgroup2
+ilia@test:~$ sudo groupdel confgroup3
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs 
 
 2.2.38
-
+Найдите параметр CREATE_HOME в /etc/login.defs и определите его
+текущее значение. Установите значение, при котором домашние каталоги
+создаются автоматически, и создайте обычного пользователя homeuser1 без
+явного указания необходимости создания домашнего каталога. Проверьте
+наличие домашнего каталога. Измените значение параметра на
+противоположное, создайте пользователя homeuser2 и повторите проверку.
+Удалите созданных пользователей и восстановите исходное значение
+параметра.
+ilia@test:~$ grep -E '\s*#?(CREATE_HOME)' /etc/login.defs 
+    //ничего, этого параметра нет
+ilia@test:~$ sudoedit /etc/login.defs
+    //вписываем CREATE_HOME yes
+ilia@test:~$ sudo useradd homeuser1
+ilia@test:~$ getent passwd homeuser1 
+    homeuser1:x:1006:1008::/home/homeuser1:/bin/sh
+ilia@test:~$ ls -la /home/
+    drwxr-x---  2 homeuser1  homeuser1  4096 Nov  1 23:43 homeuser1
+ilia@test:~$ sudoedit /etc/login.defs
+    //заменяем на CREATE_HOME no
+ilia@test:~$ sudo useradd homeuser2
+ilia@test:~$ getent passwd homeuser2
+    homeuser2:x:1007:1009::/home/homeuser2:/bin/sh
+ilia@test:~$ ls -la /home/
+    //нет соответствующей директории
+ilia@test:~$ sudo userdel homeuser1
+ilia@test:~$ sudo userdel homeuser2
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs 
 
 2.2.39
+Проверьте, распространяется ли действие CREATE_HOME на
+системные учетные записи. При включенном автоматическом создании
+домашних каталогов создайте системного пользователя syshome1 без
+дополнительных параметров и проверьте наличие его домашнего каталога.
+Затем создайте системного пользователя syshome2 с явным указанием
+необходимости создать домашний каталог. После проверки удалите обе
+учетные записи.
+ilia@test:~$ sudoedit /etc/login.defs
+    //вставляем CREATE_HOME yes
+ilia@test:~$ sudo useradd -r syshome1
+ilia@test:~$ sudo useradd -r -m syshome2
+ilia@test:~$ ls -la /home/
+    drwxr-x---  2 syshome2   syshome2   4096 Nov  1 23:49 syshome2
+    //для первого домашнего каталога нет, значит параметр не влияет
+ilia@test:~$ sudo userdel -r syshome1
+ilia@test:~$ sudo userdel -r syshome2
 
 
 2.2.40
-
+Исследуйте параметры UMASK и HOME_MODE в /etc/login.defs.
+Создайте тестового пользователя и определите права доступа его домашнего
+каталога. Временно измените соответствующий параметр и создайте другого
+пользователя. Сравните права доступа обоих домашних каталогов. Удалите
+тестовые учетные записи и восстановите исходные значения.
+ilia@test:~$ sudo useradd -m umasktest1
+ilia@test:~$ ls -l /home
+    drwxr-x---  2 umasktest1 umasktest1 4096 Nov  2 00:23 umasktest1
+ilia@test:~$ sudoedit /etc/login.defs
+    //изменим umask 022 на umask 072
+ilia@test:~$ sudo useradd -m umasktest2
+ilia@test:~$ ls -l /home
+    drwxr-x---  2 umasktest1 umasktest1 4096 Nov  2 00:23 umasktest1
+    drwxr-x---  2 umasktest2 umasktest2 4096 Nov  2 00:26 umasktest2
+    //права не изменились, т.к. в приоритете работает HOME_MODE 750
+ilia@test:~$ sudoedit /etc/login.defs    //закомментируем HOME_MODE
+ilia@test:~$ sudo useradd -m umasktest3
+ilia@test:~$ ls -ls /home/
+    4 drwx---r-x  2 umasktest3 umasktest3 4096 Nov  2 00:37 umasktest3
+    //теперь UMASK отработал
+ilia@test:~$ sudoedit /etc/login.defs    //включим HOME_MODE и установим его 733
+ilia@test:~$ sudo useradd -m umasktest4
+ilia@test:~$ ls -ls /home/
+    4 drwx-wx-wx  2 umasktest4 umasktest4 4096 Nov  2 00:39 umasktest4
+    //отработал HOME_MODE
+ilia@test:~$ sudo userdel -r umasktest1
+ilia@test:~$ sudo userdel -r umasktest2
+ilia@test:~$ sudo userdel -r umasktest3
+ilia@test:~$ sudo userdel -r umasktest4
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs
 
 2.2.41
-
+Исследуйте параметр USERGROUPS_ENAB. Определите его текущее
+значение. Создайте нового пользователя без явного задания основной группы и
+установите, была ли автоматически создана группа с таким же именем.
+Измените значение параметра и повторите те же действия с другим
+пользователем.
+ilia@test:~$ cat /etc/login.defs | grep -E '\s*USERGROUPS_ENAB'
+    USERGROUPS_ENAB yes
+ilia@test:~$ sudo useradd usgr1
+ilia@test:~$ getent group usgr1
+    usgr1:x:1008:
+ilia@test:~$ sudoedit /etc/login.defs   // заменяем на USERGROUPS_ENAB no
+ilia@test:~$ sudo useradd usgr2
+ilia@test:~$ getent group usgr2
+    //ничего, такой группы нет
 
 2.2.42
-
+Измените командную оболочку, назначаемую новым пользователям по
+умолчанию. Создайте пользователя defaultuser1 без явного задания оболочки и
+проверьте его запись в /etc/passwd.
+ilia@test:~$ sudoedit /etc/default/useradd  //меняем на /usr/bin/rbash
+ilia@test:~$ sudo useradd defaultuser1
+ilia@test:~$ getent passwd defaultuser1 
+    defaultuser1:x:1008:100::/home/defaultuser1:/usr/bin/rbash
 
 2.2.43
+Измените базовый каталог, относительно которого по умолчанию
+формируются пути домашних каталогов новых пользователей. Создайте
+пользователя defaultuser2 и определите его домашний каталог.
+ilia@test:~$ sudoedit /etc/default/useradd //раскомментируем HOME=/home и заменим на HOME=/HOME/ilia
+ilia@test:~$ sudo useradd -m defaultuser2
+ilia@test:~$ ls -l /home/ilia/
+    drwxr-x---  2 defaultuser2 users     4096 Nov  2 00:54 defaultuser2
+ilia@test:~$ sudo userdel -r  defaultuser2
+ilia@test:~$ sudo userdel -r  defaultuser1
+ilia@test:~$ sudo cp /home/ilia/copy2_ofLogin.devs /etc/login.defs
