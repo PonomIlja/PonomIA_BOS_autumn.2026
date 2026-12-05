@@ -342,7 +342,7 @@ ilia@test:~$ ls -la /home
     //drwxr-x---  2 labuser    labuser    4096 Nov  1 16:54 labuser
     //drwxr-x---  2 testsystem testsystem 4096 Nov  1 19:33 testsystem
     //drwxr-x---  2 testuser   testuser   4096 Nov  1 19:17 testuser
-    //т.е. дос=машний каталог все таки создается
+    //т.е. домашний каталог все таки создается
 
 2.2.21
 Найдите в /etc/passwd учетные записи, для которых в качестве
