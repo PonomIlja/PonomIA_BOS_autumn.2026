@@ -630,12 +630,6 @@ Hello another time
 Передайте достаточно много строк и исследуйте, получают ли оба читателя одинаковые
 копии данных или читают общий поток. Не предполагайте заранее, как строки
 распределятся между ними.
-
-
-2.3.9 Ограничьте доступ к созданному FIFO так, чтобы читать и записывать в него мог
-только владелец. Убедитесь в корректности прав доступа и объясните, как права на FIFO
-ограничивают возможность межпроцессного взаимодействия. Удалите FIFO после
-завершения опыта.
 //окно 1
 ilia@test:~$ while IFS= read -r line; do echo "READER1: $line"; done < MYfifo   //ждет
 //окно 2
@@ -665,6 +659,30 @@ READER_2_: line-17
 READER_2_: line-18
 READER_2_: line-20
 ilia@test:~$ rm MYfifo
+
+
+2.3.9 Ограничьте доступ к созданному FIFO так, чтобы читать и записывать в него мог
+только владелец. Убедитесь в корректности прав доступа и объясните, как права на FIFO
+ограничивают возможность межпроцессного взаимодействия. Удалите FIFO после
+завершения опыта.
+ilia@test:~$ mkfifo myfifo
+ilia@test:~$ chmod 600 myfifo
+ilia@test:~$ ls -l ./myfifo
+prw------- 1 ilia ilia 0 Dec 12 13:13 ./myfifo
+ilia@test:~$ cat myfifo &
+[1] 26031
+//окно 2
+ilia@test:~$ echo "Hello" > myfifo
+//окно 1
+ilia@test:~$ Hello
+
+[1]+  Done                    cat myfifo
+
+ilia@test:~$ sudo -u NewTodayUSER1 cat myfifo 
+[sudo] password for ilia: 
+cat: myfifo: Permission denied
+ilia@test:~$ sudo -u NewTodayUSER1 sh -c 'echo "Hello from another user" > myfifo' 
+sh: 1: cannot create myfifo: Permission denied
 
 
 ## 2.4. Программное управление процессами
